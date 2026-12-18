@@ -17,7 +17,8 @@ Class {
 
 { #category : 'utilities' }
 Stack class >> bogus [
-	"Does nothing"
+	"Does nothing, but with blocks"
+	false ifTrue: [self new destroyWorld].
 	^ self
 ]
 
