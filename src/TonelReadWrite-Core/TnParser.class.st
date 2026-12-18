@@ -31,7 +31,7 @@ TnParser class >> methodGrammarSource [
 	SmalltalkComment <- "\"" ( !"\"" . )* "\"";
 	SmalltalkCharacterLiteral <- "$" .;
 	SmalltalkBlock <- "[" SmalltalkCode "]";
-	OtherSmalltalkCode <- (!("\"" / "\''" / "$" / "[" / (WsNl "]")) .)+;
+	OtherSmalltalkCode <- (!("\"" / "\''" / "$" / "[" / "]" / (WsNl "]")) .)+;
 	WsNl <- "\n" / "\r\n";
 '
 ]
