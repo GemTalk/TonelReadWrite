@@ -206,9 +206,7 @@ TnFileParser >> mapLabeled: expectedLabel fromAst: astNode [
 	Associations representing these pairs. Order is preserved for verifying
 	ordering in the file."
 
-	astNode label = expectedLabel ifFalse: [
-		self error:
-			'Expected label "classProperties," found: ' , astNode label ].
+	astNode label = expectedLabel ifFalse: [ self error: 'Expected label "' , expectedLabel , '" found: ' , astNode label ].
 	^ self mapFromAst: astNode
 ]
 
@@ -296,7 +294,7 @@ TnFileParser >> propertiesMethod: astNode [
 	methodDefinition selector: currentMapEntry value text.
 	currentMapEntry := map removeFirst.
 	currentMapEntry key = 'isMeta' ifFalse: [
-		self error: 'Expected key "class," found: ' , currentMapEntry key ].
+		self error: 'Expected key "isMeta," found: ' , currentMapEntry key ].
 	currentValue := currentMapEntry value text.
 	currentValue = 'true'
 		ifTrue: [ methodDefinition isMeta: true ]
