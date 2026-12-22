@@ -69,7 +69,7 @@ TnFileParser class >> grammarSource [
 	NotLastAssociationLine <- WsTab Association "," WsNl;
 	LastAssociationLine <- WsTab Association WsNl;
 	Association <- SimpleSymbol WsBlank ":" WsBlank (String / values:List);
-	List <- "[" WsNl ListElements WsTab "]" WsNl;
+	List <- "[" WsNl ListElements WsTab "]";
 	ListElements <- (ListElement WsNl) / (ListElement "," WsNl ListElements);
 	ListElement <- WsTabTab listElement:String;
 	String <- "\''" StringChars "\''";
@@ -131,7 +131,8 @@ TnFileParser >> definingClass: astNode [
 TnFileParser >> dictionaryFromOrderedMap: map [
 	"Map is an OrderedCollection of Associations.
 	The key of each Association is the desired key,
-	the value is an AST node whose text is the desired value.
+	the value is an AST node representing the desired value,
+	which is either a string or a list of strings.
 	Check its ordering and answer an unordered but otherwise
 	equivalent Dictionary"
 
@@ -144,7 +145,7 @@ TnFileParser >> dictionaryFromOrderedMap: map [
 		currentKey > previousKey ifFalse: [
 			self error: 'Keys not in canonical order: "' , currentKey
 				, '" is not greater than "' , previousKey , '"' ].
-		dict at: currentKey put: (self stonUnescape: each value text).
+		dict at: currentKey put: (self propertyValueFromAst: each value).
 		previousKey := currentKey ].
 	^ dict
 ]
@@ -314,6 +315,16 @@ TnFileParser >> propertiesMethod: astNode [
 		addSource: (self stonUnescape: currentMapEntry value text);
 		properties: (self dictionaryFromOrderedMap: map).
 	^ methodDefinition
+]
+
+{ #category : 'private' }
+TnFileParser >> propertyValueFromAst: astNode [
+	"Answer an Array of strings for a list node, or a string for a simple value node."
+
+	astNode label = 'values' ifFalse: [
+		^ self stonUnescape: astNode text ].
+	^ (astNode children collect: [ :listElement |
+		   self stonUnescape: listElement onlyChild text ]) asArray
 ]
 
 { #category : 'private - astNodeLabels' }

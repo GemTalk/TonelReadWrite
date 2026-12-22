@@ -46,11 +46,15 @@ TnNode >> stonEscape: aString on: outStream [
 
 { #category : 'private' }
 TnNode >> writeAssociation: assoc on: aStream [
+	"The value is either a string or a collection of strings."
 
 	aStream
 		<< '#';
 		<< assoc key;
-		<< ' : '''.
+		<< ' : '.
+	assoc value isString ifFalse: [
+		^ self writeList: assoc value on: aStream ].
+	aStream << ''''.
 	self stonEscape: assoc value on: aStream.
 	aStream << ''''
 ]
@@ -74,6 +78,29 @@ TnNode >> writeComment: commentString on: outStream [
 		lf;
 		<< '"';
 		lf
+]
+
+{ #category : 'private' }
+TnNode >> writeList: strings on: aStream [
+	"Write a non-empty collection of strings as a Tonel list, one element per line."
+
+	strings isEmpty ifTrue: [
+		self error: 'Empty list prohibited by Tonel grammar' ].
+	aStream << '['.
+	strings
+		do: [ :each |
+			aStream
+				lf;
+				tab;
+				tab;
+				<< ''''.
+			self stonEscape: each on: aStream.
+			aStream << '''' ]
+		separatedBy: [ aStream << ',' ].
+	aStream
+		lf;
+		tab;
+		<< ']'
 ]
 
 { #category : 'private' }
