@@ -1,0 +1,24 @@
+TonelFile {
+	#tonelVersion : '1.0',
+	#contentType : 'dewModule',
+	#name : 'Freeform.dew'
+}
+
+"
+I am a test fixture. The Tonel parser must keep this text exactly as it is.
+"
+
+defineConstant: Example
+value: 16 :i8
+
+
+Unbalanced: ' [ [ } ) and a backslash \ and an escape \n and a doubled \\
+
+Class {
+	#name : 'NotReallyAClass',
+	#superclass : 'Object'
+}
+
+{ #category : 'accessing' }
+NotReallyAClass >> foo [
+	^ "unterminated
