@@ -26,10 +26,14 @@ TnFileParser class >> grammarSource [
 	grammar for testing and a permissive grammar for reading and correcting hand-edited files."
 
 	^ '
-	TonelFile <- tonelFile:(TnClassDefinitionFile:ClassDefinitionFile / TnClassExtensionFile:ClassExtensionFile /
+	TonelFile <- tonelFile:(TnDewModuleFile:DewModuleFile / TnClassDefinitionFile:ClassDefinitionFile / TnClassExtensionFile:ClassExtensionFile /
 		TnPackagePropertiesFile:PackagePropertiesFile / TnClassDefinitionPropertiesFile:ClassDefinitionPropertiesFile /
 		TnClassExtensionPropertiesFile:ClassExtensionPropertiesFile / TnMethodFile:TonelMethodFile / 
 		TnPackageFile:PackageFile);
+	DewModuleFile <- &DewModuleHeaderStart TonelFileObject WsNl body:FreeformText;
+	DewModuleHeaderStart <- "TonelFile {" WsNl WsTab "#tonelVersion : " (!WsNl .)+ WsNl
+		WsTab "#contentType : \''dewModule\''";
+	FreeformText <- .*;
 	ClassDefinitionFile <- TonelFileObject WsNl classDefinition:ClassDefinition !.;
 	ClassExtensionFile <- TonelFileObject WsNl ClassExtension !.;
 	PackagePropertiesFile <- TonelFileObject WsNl PackageProperties !.;
@@ -83,6 +87,13 @@ TnFileParser class >> grammarSource [
 	WsTabTab <- WsTab WsTab;
 	WsBlank <- " ";
 ' , self methodGrammarSource
+]
+
+{ #category : 'private - astNodeLabels' }
+TnFileParser >> body: astNode [
+	"The freeform text of a Dew module file, which is not interpreted here."
+
+	^ astNode text
 ]
 
 { #category : 'private - astNodeLabels' }
@@ -362,7 +373,7 @@ TnFileParser >> stonUnescape: inputString [
 { #category : 'private' }
 TnFileParser >> syntaxCoverageRules [
 
-	^ #( ClassDefinitionFile DescribedSmalltalkMethod SquareBracketsMethod Map Comment Whitespace )
+	^ #( DewModuleFile ClassDefinitionFile DescribedSmalltalkMethod SquareBracketsMethod Map Comment Whitespace )
 ]
 
 { #category : 'private - astNodeLabels' }
