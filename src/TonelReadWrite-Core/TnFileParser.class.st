@@ -370,12 +370,6 @@ TnFileParser >> stonUnescape: inputString [
 	^ outStream contents
 ]
 
-{ #category : 'private' }
-TnFileParser >> syntaxCoverageRules [
-
-	^ #( DewModuleFile ClassDefinitionFile DescribedSmalltalkMethod SquareBracketsMethod Map Comment Whitespace )
-]
-
 { #category : 'private - astNodeLabels' }
 TnFileParser >> tonelFile: astNode [
 

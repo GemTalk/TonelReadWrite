@@ -22,10 +22,3 @@ TnSquareBracketsParser >> code: astNode [
 
 	^ astNode
 ]
-
-{ #category : 'private' }
-TnSquareBracketsParser >> syntaxCoverageRules [
-	"This method should answer a collection of rule names that, between them, should cover all input text."
-
-	^ #('start')
-]
