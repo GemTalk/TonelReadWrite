@@ -8,7 +8,8 @@ Class {
 	#superclass : 'TnParser',
 	#instVars : [
 		'currentClass',
-		'currentMethod'
+		'currentMethod',
+		'fileClasses'
 	],
 	#category : 'TonelReadWrite-Core-Parser',
 	#package : 'TonelReadWrite-Core',
@@ -35,7 +36,7 @@ TnFileParser class >> grammarSource [
 		WsTab "#contentType : \''dewModule\''";
 	FreeformText <- .*;
 	ClassDefinitionFile <- TonelFileObject WsNl classDefinition:ClassDefinition !.;
-	ClassExtensionFile <- TonelFileObject WsNl ClassExtension !.;
+	ClassExtensionFile <- TonelFileObject WsNl classExtension:ClassExtension !.;
 	PackagePropertiesFile <- TonelFileObject WsNl PackageProperties !.;
 	ClassDefinitionPropertiesFile <- TonelFileObject WsNl ClassProperties !.;
 	ClassExtensionPropertiesFile <- TonelFileObject WsNl TonelClassExtensionObject !.;
@@ -50,7 +51,7 @@ TnFileParser class >> grammarSource [
 	ClassDefinitions <- (ClassDefinition WsNl ClassDefinitions) / ClassDefinition;
 	ClassExtensions <- (ClassExtension WsNl ClassExtensions) / ClassExtension;
 	ClassDefinition <- ClassProperties (WsNl methods:SmalltalkMethods)?;
-	ClassExtension <- TonelClassExtensionObject WsNl SmalltalkMethods;
+	ClassExtension <- TonelClassExtensionObject WsNl methods:SmalltalkMethods;
 
 	SmalltalkMethods <- (DescribedSmalltalkMethod WsNl SmalltalkMethods) / DescribedSmalltalkMethod;
 	DescribedSmalltalkMethod <- squareBracketsMethod:SquareBracketsMethod / 
@@ -65,7 +66,7 @@ TnFileParser class >> grammarSource [
 	TonelFileObject <- "TonelFile" WsBlank fileInfo:Map;
 	PackagePropertiesObject <- "Package" WsBlank packageInfo:Map;
 	ClassPropertiesObject <- "Class" WsBlank Map;
-	TonelClassExtensionObject <- "Extension" WsBlank classExtension:Map;
+	TonelClassExtensionObject <- "Extension" WsBlank extensionProperties:Map;
 	Map <- SingleEntryMap / MultipleEntryMap;
 	SingleEntryMap <- "{" WsBlank Association WsBlank "}" WsNl;
 	MultipleEntryMap <- "{" WsNl AssociationLines "}" WsNl;
@@ -112,6 +113,16 @@ TnFileParser >> classDefinition: astNode [
 	astNode children do: [ :child | self visitAstNode: child ].
 	currentClass := nil.
 	^ classDefinition
+]
+
+{ #category : 'private - astNodeLabels' }
+TnFileParser >> classExtension: astNode [
+
+	| classExtension |
+	currentClass := classExtension := TnClassExtension new.
+	astNode children do: [ :child | self visitAstNode: child ].
+	currentClass := nil.
+	^ classExtension
 ]
 
 { #category : 'private - astNodeLabels' }
@@ -162,6 +173,26 @@ TnFileParser >> dictionaryFromOrderedMap: map [
 ]
 
 { #category : 'private - astNodeLabels' }
+TnFileParser >> extensionProperties: astNode [
+	"The name of the extended class is the only property an extension may have."
+
+	| map nameEntry |
+	map := self mapFromAst: astNode.
+	nameEntry := map removeFirst.
+	(nameEntry key = 'name' and: [ map isEmpty ]) ifFalse: [
+		self error:
+			'A class extension should have exactly one property, "name"' ].
+	currentClass name: (self propertyValueFromAst: nameEntry value)
+]
+
+{ #category : 'configuring' }
+TnFileParser >> fileClassForLabel: astLabel [
+
+	^ fileClasses at: astLabel ifAbsent: [
+		  self error: 'No file class for AST label ' , astLabel ]
+]
+
+{ #category : 'private - astNodeLabels' }
 TnFileParser >> fileInfo: astNode [
 
 	| map fileInfo tonelVersion contentType canonicalName |
@@ -185,6 +216,28 @@ TnFileParser >> fileInfo: astNode [
 		canonicalName: canonicalName value text;
 		optionalFileInfo: (self dictionaryFromOrderedMap: map).
 	^ fileInfo
+]
+
+{ #category : 'configuring' }
+TnFileParser >> forLabel: astLabel useFileClass: aClass [
+	"When a file parses to an AST node with the given label, answer an instance of aClass. 
+	The labels are those of the alternatives in the TonelFile rule of my grammar. 
+	aClass should have the same protocol as the class it replaces, typically by being its subclass."
+
+	fileClasses at: astLabel put: aClass
+]
+
+{ #category : 'initialization' }
+TnFileParser >> initialize [
+
+	super initialize.
+	fileClasses := Dictionary new.
+	self
+		forLabel: 'TnClassDefinitionFile' useFileClass: TnClassDefinitionFile;
+		forLabel: 'TnClassExtensionFile' useFileClass: TnClassExtensionFile;
+		forLabel: 'TnDewModuleFile' useFileClass: TnDewModuleFile;
+		forLabel: 'TnPackagePropertiesFile'
+		useFileClass: TnPackagePropertiesFile
 ]
 
 { #category : 'private - astNodeLabels' }
@@ -275,6 +328,31 @@ TnFileParser >> methods: astNode [
 
 	astNode children do: [ :methodAst |
 		currentClass addMethod: (self visitAstNode: methodAst) ]
+]
+
+{ #category : 'private - astNodeLabels' }
+TnFileParser >> packageComment: astNode [
+	"The comment is optional. Answer nil if there is none."
+
+	astNode children ifEmpty: [ ^ nil ].
+	^ self unDoubleCommentQuotesIn: astNode onlyChild text
+]
+
+{ #category : 'private - astNodeLabels' }
+TnFileParser >> packageInfo: astNode [
+	"Answer a Dictionary of the package's properties. The name must come first, 
+	the rest must be in canonical order."
+
+	| map nameEntry properties |
+	map := self mapFromAst: astNode.
+	nameEntry := map removeFirst.
+	nameEntry key = 'name' ifFalse: [
+		self error: 'Expected key "name," found: ' , nameEntry key ].
+	properties := self dictionaryFromOrderedMap: map.
+	properties
+		at: 'name'
+		put: (self propertyValueFromAst: nameEntry value).
+	^ properties
 ]
 
 { #category : 'parsing' }
@@ -373,12 +451,9 @@ TnFileParser >> stonUnescape: inputString [
 { #category : 'private - astNodeLabels' }
 TnFileParser >> tonelFile: astNode [
 
-	| typedAstNode fileClass fileNode |
+	| typedAstNode fileNode |
 	typedAstNode := astNode onlyChild.
-	fileClass := Smalltalk classNamed: typedAstNode label.
-	fileClass ifNil: [
-		self error: 'Missing file class ' , typedAstNode label ].
-	fileNode := fileClass new.
+	fileNode := (self fileClassForLabel: typedAstNode label) new.
 	typedAstNode children do: [ :childAst |
 		| selector node |
 		node := self visitAstNode: childAst.
