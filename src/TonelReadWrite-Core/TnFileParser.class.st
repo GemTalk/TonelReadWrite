@@ -327,7 +327,11 @@ TnFileParser >> methodSource: astNode [
 TnFileParser >> methods: astNode [
 
 	astNode children do: [ :methodAst |
-		currentClass addMethod: (self visitAstNode: methodAst) ]
+		| method |
+		method := self visitAstNode: methodAst.
+		self
+			convertErrorsAt: methodAst
+			in: [ currentClass addMethod: method ] ]
 ]
 
 { #category : 'private - astNodeLabels' }
@@ -458,7 +462,9 @@ TnFileParser >> tonelFile: astNode [
 		| selector node |
 		node := self visitAstNode: childAst.
 		selector := (childAst label , ':') asSymbol.
-		fileNode perform: selector with: node ].
+		self
+			convertErrorsAt: childAst
+			in: [ fileNode perform: selector with: node ] ].
 	^ fileNode
 ]
 
